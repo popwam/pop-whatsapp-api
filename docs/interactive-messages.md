@@ -91,3 +91,41 @@ Blind retries after an ambiguous timeout can duplicate messages.
 Not included: failed inline Flows, standalone location requests, legacy template
 experiments, official template registration, catalogs or native payments.
 This unofficial protocol can change and carries account-restriction risk.
+
+## POPWAM: copy button troubleshooting (experimental branch)
+
+A native copy button may be acknowledged by WhatsApp yet fail to render on
+the recipient's phone or WhatsApp Web. This does not prove a deliberate
+platform block, and an acknowledgment is not evidence of UI rendering.
+Use consenting test recipients and record message ID, client/version,
+delivery receipts, and whether the button actually appears and copies.
+Do not log real OTP values or credentials.
+
+To select a plain-text alternative before sending, REST callers can set
+`copy_as_text: true` with exactly one `cta_copy` button and no cards:
+
+```json
+{
+  "phone": "15551234567",
+  "body": "Your verification code",
+  "footer": "Expires in 5 minutes",
+  "copy_as_text": true,
+  "buttons": [
+    {"name": "cta_copy", "params": {"display_text": "Copy code", "copy_code": "012345"}}
+  ]
+}
+```
+
+This sends one regular text message, including the code on its own line and
+the optional footer. It sends no native copy button and does not automatically
+retry a previously acknowledged interactive message. The default (omitting
+`copy_as_text` or setting it to false) retains the existing experimental
+native format. The final plain text is capped at 4096 bytes.
+Native send responses now include the resolved recipient JID for correlation.
+Neither mode guarantees actual delivery or rendering.
+
+For a supported native OTP copy button, use an approved authentication
+template through the official WhatsApp Business Platform. This branch does
+not implement or claim to fix the native protocol on all clients.
+
+Reference: https://developers.facebook.com/docs/whatsapp/business-management-api/authentication-templates/

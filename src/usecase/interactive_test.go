@@ -152,3 +152,41 @@ func TestInteractiveNodes(t *testing.T) {
 	require.Equal(t, "mixed", interactive.GetChildren()[0].Attrs["name"])
 	require.Len(t, interactiveNodes(), 1)
 }
+
+func TestNativeCopyPayload(t *testing.T) {
+	params := json.RawMessage(`{"display_text":"Copy code","copy_code":"012345"}`)
+	req := domainSend.InteractiveRequest{Body: "Your code", Buttons: []domainSend.NativeFlowButton{{Name: "cta_copy", Params: params}}}
+	msg := buildInteractive(req)
+	wire, err := proto.Marshal(msg)
+	require.NoError(t, err)
+	var decoded waE2E.Message
+	require.NoError(t, proto.Unmarshal(wire, &decoded))
+	buttons := decoded.GetViewOnceMessage().GetMessage().GetInteractiveMessage().GetNativeFlowMessage().GetButtons()
+	require.Len(t, buttons, 1)
+	require.Equal(t, "cta_copy", buttons[0].GetName())
+	require.JSONEq(t, string(params), buttons[0].GetButtonParamsJSON())
+}
+
+func TestCopyAsPlainText(t *testing.T) {
+	req := domainSend.InteractiveRequest{
+		Body: "Your code", Footer: "Expires in 5 minutes",
+		Buttons: []domainSend.NativeFlowButton{{Name: "cta_copy", Params: json.RawMessage(`{"display_text":"Copy","copy_code":"012345"}`)}},
+	}
+	text, err := copyAsPlainText(req)
+	require.NoError(t, err)
+	require.Equal(t, "Your code\n\n012345\n\nExpires in 5 minutes", text)
+	req.Body = "Your code\n012345"
+	text, err = copyAsPlainText(req)
+	require.NoError(t, err)
+	require.Equal(t, "Your code\n012345\n\nExpires in 5 minutes", text)
+	req.Buttons[0].Params = json.RawMessage(`{"copy_code":12345}`)
+	_, err = copyAsPlainText(req)
+	require.Error(t, err)
+	req.Buttons[0].Params = json.RawMessage(`{"copy_code":"012345"}`)
+	req.Body = string(bytes.Repeat([]byte("a"), 4096))
+	_, err = copyAsPlainText(req)
+	require.Error(t, err)
+	req.Buttons = nil
+	_, err = copyAsPlainText(req)
+	require.Error(t, err)
+}

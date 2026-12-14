@@ -34,3 +34,17 @@ func TestInteractiveRoute(t *testing.T) {
 	require.Equal(t, "Choose", s.request.Body)
 	require.Equal(t, "quick_reply", s.request.Buttons[0].Name)
 }
+
+func TestInteractiveCopyAsTextRoute(t *testing.T) {
+	app := fiber.New()
+	s := &interactiveSendStub{}
+	InitRestSend(app, s)
+	req := httptest.NewRequest("POST", "/send/interactive", strings.NewReader(`{"phone":"15551234567","body":"Your code","copy_as_text":true,"buttons":[{"name":"cta_copy","params":{"display_text":"Copy","copy_code":"012345"}}]}`))
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := app.Test(req)
+	require.NoError(t, err)
+	defer resp.Body.Close()
+	require.Equal(t, 200, resp.StatusCode)
+	require.True(t, s.request.CopyAsText)
+	require.Equal(t, "cta_copy", s.request.Buttons[0].Name)
+}

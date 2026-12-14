@@ -5886,6 +5886,8 @@ paths:
         Uses an unofficial protocol; API success does not guarantee recipient
         rendering or delivery. Accepts individual user or group recipients only.
         Provide either buttons or cards. Overall HTTP body limits also apply.
+        Set copy_as_text to true for an explicit plain-text alternative to one
+        cta_copy button. No native button is sent in that mode.
       parameters:
         - $ref: '#/components/parameters/DeviceIdHeader'
         - $ref: '#/components/parameters/IdempotencyKey'
@@ -8700,6 +8702,10 @@ components:
       type: object
       required: [phone, body]
       properties:
+        copy_as_text:
+          type: boolean
+          default: false
+          description: Explicitly send plain text instead of a single cta_copy button. No cards allowed.
         phone:
           type: string
           description: Phone number or full individual user or group JID.

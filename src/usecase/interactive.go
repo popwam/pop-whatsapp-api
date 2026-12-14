@@ -5,13 +5,14 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/base64"
+	"encoding/json"
 	"fmt"
-	"github.com/disintegration/imaging"
 	"image"
 	"image/color"
 	"image/draw"
 	"image/jpeg"
 	"strconv"
+	"strings"
 	"time"
 
 	domainSend "github.com/aldinokemal/go-whatsapp-web-multidevice/domains/send"
@@ -19,6 +20,7 @@ import (
 	pkgError "github.com/aldinokemal/go-whatsapp-web-multidevice/pkg/error"
 	"github.com/aldinokemal/go-whatsapp-web-multidevice/pkg/utils"
 	"github.com/aldinokemal/go-whatsapp-web-multidevice/validations"
+	"github.com/disintegration/imaging"
 	"go.mau.fi/whatsmeow"
 	waBinary "go.mau.fi/whatsmeow/binary"
 	"go.mau.fi/whatsmeow/proto/waE2E"
@@ -69,9 +71,53 @@ func interactiveNodes(buttonNames ...string) []waBinary.Node {
 	return nodes
 }
 
+// copyAsPlainText renders the explicitly selected alternative to a native copy button.
+// It is called only after ValidateInteractive has verified the single button.
+func copyAsPlainText(req domainSend.InteractiveRequest) (string, error) {
+	if len(req.Buttons) != 1 || req.Buttons[0].Name != "cta_copy" || len(req.Cards) != 0 {
+		return "", pkgError.ValidationError("copy_as_text requires exactly one cta_copy button and no cards")
+	}
+	var params struct {
+		Code string `json:"copy_code"`
+	}
+	if err := json.Unmarshal(req.Buttons[0].Params, &params); err != nil || strings.TrimSpace(params.Code) == "" {
+		return "", pkgError.ValidationError("copy_as_text requires a nonempty copy_code")
+	}
+	parts := []string{req.Body}
+	standalone := false
+	for _, line := range strings.Split(req.Body, "\n") {
+		if line == params.Code {
+			standalone = true
+			break
+		}
+	}
+	if !standalone {
+		parts = append(parts, params.Code)
+	}
+	if req.Footer != "" {
+		parts = append(parts, req.Footer)
+	}
+	text := strings.Join(parts, "\n\n")
+	if len(text) > 4096 {
+		return "", pkgError.ValidationError("copy_as_text message exceeds 4096 bytes")
+	}
+	return text, nil
+}
+
 // SendInteractive validates, uploads carousel images, and sends an immediate experimental message.
 func (service *serviceSend) SendInteractive(ctx context.Context, req domainSend.InteractiveRequest) (response domainSend.GenericResponse, err error) {
 	if err = validations.ValidateInteractive(ctx, req); err != nil {
+		return response, err
+	}
+	if req.CopyAsText {
+		text, textErr := copyAsPlainText(req)
+		if textErr != nil {
+			return response, textErr
+		}
+		response, err = service.SendText(ctx, domainSend.MessageRequest{BaseRequest: domainSend.BaseRequest{Phone: req.Phone}, Message: text})
+		if err == nil {
+			response.Status = "Plain text accepted for send (copy_as_text requested); no native button sent; recipient rendering is unverified"
+		}
 		return response, err
 	}
 	client := whatsapp.ClientFromContext(ctx)
@@ -86,7 +132,7 @@ func (service *serviceSend) SendInteractive(ctx context.Context, req domainSend.
 		return response, pkgError.ValidationError("interactive messages require a user or group recipient")
 	}
 	receipt := func(ts whatsmeow.SendResponse) domainSend.GenericResponse {
-		return domainSend.GenericResponse{MessageID: ts.ID, Status: fmt.Sprintf("Experimental interactive message accepted for %s at %s; recipient rendering is unverified", req.Phone, ts.Timestamp.String())}
+		return domainSend.GenericResponse{MessageID: ts.ID, RecipientJID: to.String(), Status: fmt.Sprintf("Experimental interactive message accepted for %s at %s; recipient rendering is unverified", req.Phone, ts.Timestamp.String())}
 	}
 	if prior, err := service.completedSend(ctx, client, to); err != nil {
 		return response, err

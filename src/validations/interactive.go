@@ -37,6 +37,9 @@ func ValidateInteractive(ctx context.Context, req domainSend.InteractiveRequest)
 	if (len(req.Buttons) == 0) == (len(req.Cards) == 0) {
 		return invalid("provide either buttons or cards, not both")
 	}
+	if req.CopyAsText && (len(req.Cards) != 0 || len(req.Buttons) != 1 || req.Buttons[0].Name != "cta_copy") {
+		return invalid("copy_as_text requires exactly one cta_copy button and no cards")
+	}
 	check := func(buttons []domainSend.NativeFlowButton) error {
 		if len(buttons) < 1 || len(buttons) > 10 {
 			return invalid("each message/card needs 1–10 buttons")
