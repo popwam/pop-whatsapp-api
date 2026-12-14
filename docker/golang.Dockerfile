@@ -1,7 +1,4 @@
-# For release rehearsal, supply only signed release files via
-# --build-context voip-assets=/path/to/assets. Otherwise use the public pin.
-FROM scratch AS voip-assets
-
+# Railway-compatible build: use the verified public VoIP asset pin.
 ############################
 # STEP 1 build executable binary
 ############################
@@ -16,10 +13,9 @@ RUN go mod download
 # Copy source and build
 COPY ./src .
 RUN go build -trimpath -ldflags="-w -s" -o /app/whatsapp
-RUN --mount=type=bind,from=voip-assets,target=/assets \
-    source_dir="" && \
-    if [ -n "$(ls -A /assets)" ]; then source_dir=/assets; fi && \
-    go run -trimpath ./infrastructure/voip/cmd/bundle "$source_dir" /bundle && \
+# Railway's Dockerfile parser does not support bind mounts in RUN.
+# An empty source directory argument selects the upstream signed public release.
+RUN go run -trimpath ./infrastructure/voip/cmd/bundle "" /bundle && \
     chmod 0444 /bundle/* && chmod 0555 /bundle/worker
 
 #############################
