@@ -5,11 +5,12 @@ import "encoding/json"
 // InteractiveRequest is an experimental, immediate-only native-flow message.
 // Params uses WhatsApp's button-specific JSON, not XML in the message body.
 type InteractiveRequest struct {
-	Phone   string             `json:"phone"`
-	Body    string             `json:"body"`
-	Footer  string             `json:"footer,omitempty"`
-	Buttons []NativeFlowButton `json:"buttons,omitempty"`
-	Cards   []InteractiveCard  `json:"cards,omitempty"`
+	Phone      string             `json:"phone"`
+	Body       string             `json:"body"`
+	Footer     string             `json:"footer,omitempty"`
+	Buttons    []NativeFlowButton `json:"buttons,omitempty"`
+	Cards      []InteractiveCard  `json:"cards,omitempty"`
+	CopyAsText bool               `json:"copy_as_text,omitempty"`
 }
 
 type NativeFlowButton struct {

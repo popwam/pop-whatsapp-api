@@ -77,3 +77,19 @@ func TestInteractiveRequiredFieldsAndImageLimit(t *testing.T) {
 	config.WhatsappSettingMaxImageSize--
 	require.ErrorContains(t, ValidateInteractive(context.Background(), req), "configured image limit")
 }
+
+func TestValidateCopyAsText(t *testing.T) {
+	copyButton := domainSend.NativeFlowButton{Name: "cta_copy", Params: json.RawMessage(`{"display_text":"Copy","copy_code":"012345"}`)}
+	reply := domainSend.NativeFlowButton{Name: "quick_reply", Params: json.RawMessage(`{"display_text":"Yes","id":"yes"}`)}
+	req := domainSend.InteractiveRequest{Phone: "15551234567", Body: "Your code", CopyAsText: true, Buttons: []domainSend.NativeFlowButton{copyButton}}
+	require.NoError(t, ValidateInteractive(context.Background(), req))
+	req.Buttons = []domainSend.NativeFlowButton{reply}
+	require.Error(t, ValidateInteractive(context.Background(), req))
+	req.Buttons = []domainSend.NativeFlowButton{copyButton, reply}
+	require.Error(t, ValidateInteractive(context.Background(), req))
+	req.Buttons = []domainSend.NativeFlowButton{copyButton}
+	req.Buttons[0].Params = json.RawMessage(`{"display_text":"Copy","copy_code":12345}`)
+	require.Error(t, ValidateInteractive(context.Background(), req))
+	req.Buttons = nil
+	require.Error(t, ValidateInteractive(context.Background(), req))
+}
